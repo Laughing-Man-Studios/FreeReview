@@ -7,6 +7,10 @@ on:
         description: "Optional comma-separated model IDs to re-check"
         required: false
         default: ""
+      zdr:
+        description: "Require zero data retention (true or false)"
+        required: false
+        default: "true"
 
 # Read-only, like verify-models. A probe must not be able to change a consumer's
 # CI or open a pull request.
@@ -27,8 +31,9 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
-      - name: Find free models that answer under zdr:true
+      - name: Find free models that satisfy the privacy policy
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           ONLY: ${{ inputs.only }}
+          ZDR: ${{ inputs.zdr }}
         run: npm run discover-models
