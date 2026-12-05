@@ -54,6 +54,7 @@ function evaluate(overrides: Partial<Parameters<typeof evaluateEligibility>[0]> 
   return evaluateEligibility({
     event: event(),
     pr: pr(),
+    allowPublicRepositories: false,
     promptVersion: "test-prompt",
     configVersion: "test-config",
     ...overrides,
@@ -179,8 +180,8 @@ describe("evaluateEligibility — fork PRs are never sent to a provider", () => 
   });
 });
 
-describe("evaluateEligibility — private-repository-only default", () => {
-  it("skips a public base repository", () => {
+describe("evaluateEligibility — public-repository default and opt-in", () => {
+  it("skips a public base repository by default", () => {
     const result = evaluate({
       pr: pr({ base: { label: `${OWNER}:main`, ref: "main", sha: BASE_SHA, repo: repo(`${OWNER}/${REPO}`, false) } }),
     });
@@ -188,6 +189,28 @@ describe("evaluateEligibility — private-repository-only default", () => {
     if (result.eligible) return;
     expect(result.diagnostic.code).toBe("PUBLIC_REPOSITORY");
     expect(result.diagnostic.severity).toBe("expected");
+  });
+
+  it("accepts a public base repository when allowPublicRepositories is true", () => {
+    const result = evaluate({
+      allowPublicRepositories: true,
+      pr: pr({ base: { label: `${OWNER}:main`, ref: "main", sha: BASE_SHA, repo: repo(`${OWNER}/${REPO}`, false) } }),
+    });
+    expect(result.eligible).toBe(true);
+  });
+
+  it("still skips a fork when public repositories are allowed", () => {
+    // The two boundaries are independent: opting into public repos must not
+    // also allow third-party fork code.
+    const result = evaluate({
+      allowPublicRepositories: true,
+      pr: pr({
+        base: { label: `${OWNER}:main`, ref: "main", sha: BASE_SHA, repo: repo(`${OWNER}/${REPO}`, false) },
+        head: { label: `${OWNER}:f`, ref: "f", sha: HEAD_SHA, repo: repo(`${OWNER}/other`, false) },
+      }),
+    });
+    if (result.eligible) throw new Error("expected ineligible");
+    expect(result.diagnostic.code).toBe("UNSUPPORTED_PR_SOURCE");
   });
 
   it("checks the BASE repository's privacy, not the head's", () => {

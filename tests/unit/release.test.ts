@@ -139,6 +139,17 @@ describe("the documented install matches what the release produces", () => {
   });
 });
 
+describe("the consumer smoke test exercises the released action", () => {
+  it("opts into public repositories, because this repository is public", () => {
+    // Without the opt-in the probe hits the PUBLIC_REPOSITORY gate and publishes
+    // nothing, so the smoke test reports a missing review even though the action
+    // loaded and ran correctly.
+    const probe = read(".github/workflows/consumer-smoke-probe.yml");
+    expect(probe).toMatch(/uses: Laughing-Man-Studios\/FreeReview@v1/);
+    expect(probe).toMatch(/allow_public_repositories:\s*true/);
+  });
+});
+
 describe("release notes resolve from the changelog", () => {
   it("has a section for the version being released", () => {
     // The workflow slices `## [x.y.z]` out of CHANGELOG.md. A missing section

@@ -336,6 +336,7 @@ function loadConfig(env = process.env) {
   const config2 = {
     openrouterApiKey,
     privacyMode,
+    allowPublicRepositories: readBool(env, "allow_public_repositories", false),
     strictProviders,
     models,
     maxChangedLines,
@@ -23756,10 +23757,10 @@ function evaluateEligibility(input2) {
     return skip("DRAFT_PR", "The pull request is a draft.");
   }
   const baseIsPrivate = pr.base.repo.private;
-  if (!baseIsPrivate) {
+  if (!baseIsPrivate && input2.allowPublicRepositories !== true) {
     return skip(
       "PUBLIC_REPOSITORY",
-      "The base repository is public. This action only reviews private repositories by default, because it sends diff contents to an external inference provider.",
+      "The base repository is public. This action only reviews private repositories unless allow_public_repositories is set to true, because it sends diff contents to an external inference provider.",
       { base_repo: pr.base.repo.full_name }
     );
   }
@@ -23937,10 +23938,16 @@ async function run(env = process.env) {
   }
   logger.info("FreeReview starting", {
     privacy_mode: config2.privacyMode,
+    allow_public_repositories: config2.allowPublicRepositories,
     models: config2.models.length,
     max_requests_per_run: config2.maxRequestsPerRun,
     max_input_tokens: config2.maxInputTokens
   });
+  if (config2.allowPublicRepositories) {
+    logger.annotation(
+      "allow_public_repositories=true: pull requests from public repositories will be reviewed, and their diffs sent to OpenRouter. This is an explicit opt-in; the default is private-only."
+    );
+  }
   if (config2.privacyMode === "relaxed") {
     logger.annotation(
       "privacy_mode=relaxed: this review was sent WITHOUT zero-data-retention enforcement. Providers may retain prompts and outputs. Use privacy_mode=strict to require provider.zdr=true and provider.data_collection='deny'."
@@ -23970,6 +23977,7 @@ async function run(env = process.env) {
   const eligibility = evaluateEligibility({
     event,
     pr,
+    allowPublicRepositories: config2.allowPublicRepositories,
     promptVersion: PROMPT_VERSION,
     configVersion: CONFIG_VERSION
   });

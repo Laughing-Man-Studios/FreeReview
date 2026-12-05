@@ -1230,7 +1230,7 @@ changes that.
 
 **1. Sandbox repository — user creates it.** The current fine-grained PAT returns 403 on `POST /user/repos`; it cannot create repositories.
 
-- Create a **private** repo. `Laughing-Man-Studios/ReviewTest` was created for this. Private is mandatory — the action is private-repo-only by design.
+- Create a **private** repo. `Laughing-Man-Studios/ReviewTest` was created for this. Private is the default; public repositories require `allow_public_repositories: true`.
 - Add an initial commit on `main` so PRs have a base.
 - Add the `OPENROUTER_API_KEY` repository secret.
 - Settings → Actions → General: keep "Read and write permissions" as-is; the workflow declares `permissions:` explicitly, which overrides the repo default.

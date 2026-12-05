@@ -304,6 +304,14 @@ export interface Config {
   readonly openrouterApiKey: string;
   readonly privacyMode: PrivacyMode;
   /**
+   * Review pull requests whose base repository is public.
+   *
+   * Off by default. Enabling it is an explicit operator decision: the diff is
+   * sent to OpenRouter exactly as it is for a private repository, even though
+   * the repository contents are already public.
+   */
+  readonly allowPublicRepositories: boolean;
+  /**
    * Provider slugs to pin in strict mode. Empty means unconstrained.
    *
    * `zdr: true` constrains *how* a provider handles data but says nothing about
@@ -567,6 +575,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const config: Config = {
     openrouterApiKey,
     privacyMode,
+    allowPublicRepositories: readBool(env, "allow_public_repositories", false),
     strictProviders,
     models,
     maxChangedLines,

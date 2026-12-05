@@ -180,6 +180,7 @@ describe("loadConfig — numeric inputs", () => {
     expect(c.maxConcurrency).toBe(2);
     expect(c.maxFindingsPerChunk).toBe(5);
     expect(c.privacyMode).toBe("strict");
+    expect(c.allowPublicRepositories).toBe(false);
     expect(c.includeSuggestions).toBe(false);
     expect(c.debugPayloads).toBe(false);
   });
@@ -206,6 +207,21 @@ describe("loadConfig — boolean inputs", () => {
 
   it.each(["maybe", "2", "t", "y"])("rejects non-boolean '%s'", (value) => {
     expect(() => loadConfig(env({ INPUT_INCLUDE_SUGGESTIONS: value }))).toThrow(ConfigError);
+  });
+
+  it.each([
+    ["true", true],
+    ["false", false],
+    ["yes", true],
+    ["off", false],
+  ])("allow_public_repositories='%s' -> %s", (value, expected) => {
+    expect(loadConfig(env({ INPUT_ALLOW_PUBLIC_REPOSITORIES: value })).allowPublicRepositories).toBe(
+      expected,
+    );
+  });
+
+  it("rejects a non-boolean allow_public_repositories", () => {
+    expect(() => loadConfig(env({ INPUT_ALLOW_PUBLIC_REPOSITORIES: "public" }))).toThrow(ConfigError);
   });
 });
 

@@ -124,7 +124,8 @@ The design principle, unchanged from the original plan:
 
 ## Requirements
 
-- A **private** repository
+- A repository — **private by default**; public repositories require
+  `allow_public_repositories: true`
 - Pull requests from a branch in the **same** repository
 - A free OpenRouter account (works with or without credits — see [Quota](#quota-and-cost))
 - Node 24 runner (all GitHub-hosted runners)
@@ -180,6 +181,7 @@ reviewed at all.
 | `openrouter_api_key` | *required* | OpenRouter API key. Read from the environment, never logged. |
 | `github_token` | `${{ github.token }}` | Token used to read the pull request and publish the review. Defaults to the workflow's own token, which is usually correct. |
 | `privacy_mode` | `strict` | `strict` sends `zdr: true` + `data_collection: "deny"`. `relaxed` drops both and is reported loudly in the summary **and** the review. |
+| `allow_public_repositories` | `false` | Review pull requests whose base repository is public. Off by default. Enabling it sends public diff contents to OpenRouter, so it is an explicit opt-in. |
 | `strict_providers` | *(empty)* | Comma-separated OpenRouter provider slugs to pin under `strict`, sent as `provider.only`. Empty leaves routing unconstrained. **Narrows availability** — a provider that stops serving the free tier ends the review rather than silently switching to an unverified one. |
 | `primary_model` | bundled | An explicit `:free` model ID. Non-`:free` IDs are rejected before any network call. |
 | `fallback_models` | bundled | Comma-separated `:free` IDs to try in order when the primary is unavailable. |
@@ -212,7 +214,7 @@ reason. This is the complete list of ways a review gets skipped:
 | Code | Meaning | Fix |
 | --- | --- | --- |
 | `UNSUPPORTED_PR_SOURCE` | Fork or external-contribution PR | Open a branch in the same repository. Deliberate: reviewing a fork means sending third-party code to a third party. |
-| `PUBLIC_REPOSITORY` | Base repository is public | By design. Public code needs no external review; the action declines rather than assume consent. |
+| `PUBLIC_REPOSITORY` | Base repository is public and `allow_public_repositories` is `false` | Set `allow_public_repositories: true` to review public repositories. The default declines rather than assume consent to send their diff to a third party. |
 | `DRAFT_PR` | Pull request is a draft | Mark ready, or add `if: github.event.pull_request.draft == false`. |
 | `PR_CLOSED` / `PR_ALREADY_MERGED` | Not open | Nothing to review. |
 | `PR_TOO_LARGE` | Exceeds `max_changed_lines` | Raise the input, or review a smaller PR. Splitting a large PR is usually better anyway. |
@@ -277,6 +279,11 @@ the policy.
 `privacy_mode: relaxed` drops both constraints. It is an explicit opt-in,
 announced in the step summary *and* in the published review body, so the person
 whose code was sent to a third party can see it happened.
+
+Public repositories are skipped by default. Setting
+`allow_public_repositories: true` opts into reviewing them, but it changes the
+repository scope, not the privacy policy: the diff still leaves the runner and
+is subject to `privacy_mode` exactly as it is for a private repository.
 
 **An honest limitation:** OpenRouter's per-endpoint privacy APIs require a
 management key, so this action **cannot** verify at runtime which provider

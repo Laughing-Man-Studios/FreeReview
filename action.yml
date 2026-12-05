@@ -38,6 +38,11 @@ inputs:
     required: false
     default: "strict"
 
+  allow_public_repositories:
+    description: "Review pull requests in public repositories. Default false: public repositories are skipped. Enabling it sends public diff contents to OpenRouter, so it is an explicit opt-in."
+    required: false
+    default: "false"
+
   strict_providers:
     description: "Comma-separated OpenRouter provider slugs to pin under 'strict', sent as provider.only. Empty (default) leaves routing unconstrained. Narrows availability: a provider that stops serving the free tier ends the review rather than silently switching to an unverified one."
     required: false
