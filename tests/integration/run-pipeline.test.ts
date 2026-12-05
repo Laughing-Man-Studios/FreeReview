@@ -569,6 +569,18 @@ describe("the gate order is preserved", () => {
     expect(urls.some((u) => u.startsWith("https://openrouter.ai"))).toBe(false);
   });
 
+  it("reviews a public repository when allow_public_repositories is true", async () => {
+    reviewable();
+    const publicPr = prPayload();
+    publicPr.base.repo.private = false;
+    server.use(http.get(PR_PATH, () => HttpResponse.json(publicPr)));
+
+    const outputs = await run(env({ INPUT_ALLOW_PUBLIC_REPOSITORIES: "true" }));
+
+    expect(outputs.status).not.toBe("skipped_public_repository");
+    expect(chatCalls).toBe(1);
+  });
+
   it("never probes OpenRouter for a draft pull request", async () => {
     server.use(http.get(PR_PATH, () => HttpResponse.json(prPayload({ draft: true }))));
 

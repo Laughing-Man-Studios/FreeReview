@@ -28,7 +28,7 @@ Two things worth knowing before you pick something up:
 ## Before you start
 
 - For anything beyond a small fix, open an issue first. Several core decisions
-  (private-repo-only, no persistent caching, fork PRs out of scope) are
+  (private-repo-by-default, no persistent caching, fork PRs out of scope) are
   deliberate. Check that your idea does not conflict with one.
 - Search existing issues. The action emits machine-readable diagnostic codes and
   most reports are a known code.

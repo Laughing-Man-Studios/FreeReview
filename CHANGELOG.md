@@ -63,6 +63,38 @@ moves `v1` forward and consumers on `@v1` receive it.
 > Full rationale, including the prerequisites and the one that cannot be checked
 > from inside the repository, is in `docs/execution-plan.md` §14.3a.
 
+## [1.1.0] — 2026-12-03
+
+**Adds an explicit opt-in for public repositories.** Review behaviour is
+otherwise unchanged, and the default remains private-only.
+
+### Added
+
+- **`allow_public_repositories` input, default `false`.** When `true`, the
+  eligibility gate reviews pull requests whose base repository is public.
+  Without it, a public base repository still skips with `PUBLIC_REPOSITORY`.
+  Enabling the input sends public diff contents to OpenRouter, so it is an
+  explicit operator decision rather than a default.
+- **A step-summary annotation when the opt-in is active**, so the broader scope
+  is visible in the run record and not only in the workflow file.
+- **Tests for both directions**, including that allowing public repositories
+  does not also allow fork or external-contribution PRs.
+
+### Known limitations
+
+These are unchanged from `v1.0.3` and are restated here because a user
+installing this release has not necessarily read an earlier one.
+
+- **No model is immune to prompt injection.** One of the eight payload classes
+  silences the default model, in all three passes, so a pull request author can
+  suppress findings in their own review. This remains the largest open weakness.
+- **Reviews are advisory.** They never block a merge, never request changes, and
+  never fail a workflow because of a finding.
+- **Reviews cover changed lines only.**
+- **Redaction is not a substitute for rotating a leaked key.**
+- **Private repositories remain the default.** A public repository is skipped
+  unless `allow_public_repositories: true` is set.
+
 ## [1.0.3] — 2026-10-05
 
 **Strengthens the injection evidence and corrects the count. Review behaviour is

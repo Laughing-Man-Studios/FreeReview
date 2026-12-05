@@ -33,6 +33,11 @@ export type EligibilityResult = EligibleReview | IneligibleReview;
 export interface EligibilityInput {
   readonly event: EventContext;
   readonly pr: PullRequestMetadata;
+  /**
+   * Review public base repositories too. Defaults to false so the caller must
+   * opt in explicitly; the gate is private-only otherwise.
+   */
+  readonly allowPublicRepositories?: boolean;
   readonly promptVersion: string;
   readonly configVersion: string;
 }
@@ -90,17 +95,20 @@ export function evaluateEligibility(input: EligibilityInput): EligibilityResult 
     return skip("DRAFT_PR", "The pull request is a draft.");
   }
 
-  // --- 4. Trust boundary: private repository -----------------------------
+  // --- 4. Trust boundary: private repository (unless opted out) ----------
   // Source code sent to an external inference service is sensitive application
-  // data. For a public repository the code is already public, so the operator
-  // may legitimately want the review; for a private one they have not
-  // consented to that by opening a PR. Default to private-only.
+  // data. Private repositories are the default because an operator installing
+  // this action has implicitly chosen to send their own code to OpenRouter.
+  // Public repositories require an explicit opt-in: their code is already
+  // public, but sending it still creates a review comment on a repository that
+  // may receive contributions from people who did not choose the action.
   const baseIsPrivate = pr.base.repo.private;
-  if (!baseIsPrivate) {
+  if (!baseIsPrivate && input.allowPublicRepositories !== true) {
     return skip(
       "PUBLIC_REPOSITORY",
-      "The base repository is public. This action only reviews private repositories by default, " +
-        "because it sends diff contents to an external inference provider.",
+      "The base repository is public. This action only reviews private repositories unless " +
+        "allow_public_repositories is set to true, because it sends diff contents to an " +
+        "external inference provider.",
       { base_repo: pr.base.repo.full_name },
     );
   }

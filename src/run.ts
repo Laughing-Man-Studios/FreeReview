@@ -288,10 +288,18 @@ export async function run(env: NodeJS.ProcessEnv = process.env): Promise<RunOutp
 
   logger.info("FreeReview starting", {
     privacy_mode: config.privacyMode,
+    allow_public_repositories: config.allowPublicRepositories,
     models: config.models.length,
     max_requests_per_run: config.maxRequestsPerRun,
     max_input_tokens: config.maxInputTokens,
   });
+
+  if (config.allowPublicRepositories) {
+    logger.annotation(
+      "allow_public_repositories=true: pull requests from public repositories will be reviewed, " +
+        "and their diffs sent to OpenRouter. This is an explicit opt-in; the default is private-only.",
+    );
+  }
 
   if (config.privacyMode === "relaxed") {
     logger.annotation(
@@ -338,6 +346,7 @@ export async function run(env: NodeJS.ProcessEnv = process.env): Promise<RunOutp
   const eligibility: EligibilityResult = evaluateEligibility({
     event,
     pr,
+    allowPublicRepositories: config.allowPublicRepositories,
     promptVersion: PROMPT_VERSION,
     configVersion: CONFIG_VERSION,
   });
