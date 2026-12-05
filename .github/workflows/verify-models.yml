@@ -45,7 +45,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open an issue when a default model has become unusable
-        if: steps.probe.outputs.breaking != 'true'
+        # The probe reports, it does not fail. This step is the only signal, so the
+        # condition has to fire when `breaking` is true. It previously read
+        # `!= 'true'`, which skipped the issue on the 2026-12-04 run that found the
+        # only ZDR-capable model had disappeared.
+        if: steps.probe.outputs.breaking == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

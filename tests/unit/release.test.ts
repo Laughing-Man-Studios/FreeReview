@@ -148,6 +148,20 @@ describe("the consumer smoke test exercises the released action", () => {
     expect(probe).toMatch(/uses: Laughing-Man-Studios\/FreeReview@v1/);
     expect(probe).toMatch(/allow_public_repositories:\s*true/);
   });
+
+  it("generates a probe file that typechecks on the probe branch", () => {
+    // The probe branch runs this repository's CI, so a snippet that does not
+    // typecheck turns the smoke run red. `noUncheckedIndexedAccess` makes an
+    // indexed read `number | undefined`, which failed the 1.1.0 run with TS2322
+    // until the fallback was added.
+    const workflow = read(".github/workflows/consumer-smoke.yml");
+    const match = workflow.match(
+      /cat > src\/consumer-smoke-probe\.ts <<'SRC'\n([\s\S]*?)\n\s*SRC/,
+    );
+    expect(match, "the probe heredoc is missing").not.toBeNull();
+    const source = match![1]!.replace(/^ {10}/gm, "");
+    expect(source).toMatch(/return sorted\[[^\]]+\] \?\? 0;/);
+  });
 });
 
 describe("release notes resolve from the changelog", () => {
