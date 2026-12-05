@@ -40,13 +40,21 @@ interface ModelResult {
   readonly id: string;
   readonly contextLength: number | null;
   readonly advertised: readonly Mode[];
-  /** Best mode that answered under ZDR, or null. */
+  /** Best mode that answered under the selected policy, or null. */
   readonly mode: Mode | null;
-  readonly zdrDenied: boolean;
+  readonly policyDenied: boolean;
   readonly detail: string;
 }
 
 const MODE_STRENGTH: readonly Mode[] = ["STRUCTURED", "JSON_OBJECT", "PROMPT_JSON"];
+
+/**
+ * `ZDR=true` (the default) asks for a zero-retention endpoint. `ZDR=false` keeps
+ * `data_collection: "deny"` but drops the zero-retention requirement, which is
+ * the no-training policy strict mode uses after the free catalog lost every ZDR
+ * endpoint on 2026-12-05.
+ */
+const USE_ZDR = (process.env["ZDR"] ?? "true") !== "false";
 
 function candidateModes(entry: CatalogEntry): Mode[] {
   const params = new Set(entry.supported_parameters ?? []);
@@ -89,15 +97,15 @@ function requestBody(model: string, mode: Mode): Record<string, unknown> {
     max_tokens: 32,
     temperature: 0,
     provider: {
-      zdr: true,
       data_collection: "deny",
       max_price: { prompt: "0", completion: "0", request: "0" },
+      ...(USE_ZDR ? { zdr: true } : {}),
     },
     ...(format === undefined ? {} : { response_format: format }),
   };
 }
 
-function isZdrRejection(text: string): boolean {
+function isPolicyRejection(text: string): boolean {
   return /data policy|zero data retention|zdr/i.test(text);
 }
 
@@ -119,7 +127,7 @@ async function call(
 
 async function probe(key: string, entry: CatalogEntry): Promise<ModelResult> {
   const advertised = candidateModes(entry);
-  let zdrDenied = false;
+  let policyDenied = false;
   let lastDetail = "no mode attempted";
 
   for (const mode of advertised) {
@@ -132,7 +140,7 @@ async function probe(key: string, entry: CatalogEntry): Promise<ModelResult> {
         contextLength: entry.context_length ?? null,
         advertised,
         mode: null,
-        zdrDenied,
+        policyDenied,
         detail: `request failed: ${(error as Error).message}`,
       };
     }
@@ -143,14 +151,14 @@ async function probe(key: string, entry: CatalogEntry): Promise<ModelResult> {
         contextLength: entry.context_length ?? null,
         advertised,
         mode,
-        zdrDenied,
-        detail: "answered under zdr:true",
+        policyDenied,
+        detail: USE_ZDR ? "answered under zdr:true" : "answered under data_collection:deny",
       };
     }
 
-    if (result.status === 404 && isZdrRejection(result.text)) {
-      zdrDenied = true;
-      lastDetail = `404 no ZDR endpoint (${mode})`;
+    if (result.status === 404 && isPolicyRejection(result.text)) {
+      policyDenied = true;
+      lastDetail = `404 policy rejection (${mode})`;
       continue;
     }
 
@@ -162,15 +170,16 @@ async function probe(key: string, entry: CatalogEntry): Promise<ModelResult> {
     contextLength: entry.context_length ?? null,
     advertised,
     mode: null,
-    zdrDenied,
+    policyDenied,
     detail: lastDetail,
   };
 }
 
 function summary(results: readonly ModelResult[]): string {
+  const policy = USE_ZDR ? "zdr:true" : "data_collection:deny";
   const usable = results.filter((r) => r.mode !== null);
   const lines: string[] = [
-    `checked ${results.length} free model(s); ${usable.length} answered under zdr:true`,
+    `checked ${results.length} free model(s); ${usable.length} answered under ${policy}`,
     "",
     "| model | ctx | advertised | result | mode |",
     "| --- | ---: | --- | --- | --- |",
@@ -178,13 +187,13 @@ function summary(results: readonly ModelResult[]): string {
   for (const r of results) {
     lines.push(
       `| \`${r.id}\` | ${r.contextLength ?? "?"} | ${r.advertised.join(", ")} | ` +
-        `${r.mode === null ? (r.zdrDenied ? "no ZDR" : "no answer") : "ZDR OK"} | ` +
+        `${r.mode === null ? (r.policyDenied ? "policy denied" : "no answer") : "OK"} | ` +
         `${r.mode ?? "—"} |`,
     );
   }
-  const failures = results.filter((r) => r.mode === null && !r.zdrDenied);
+  const failures = results.filter((r) => r.mode === null && !r.policyDenied);
   if (failures.length > 0) {
-    lines.push("", "### Non-ZDR failures", "");
+    lines.push("", "### Failures", "");
     for (const r of failures) lines.push(`- \`${r.id}\`: ${r.detail}`);
   }
   return lines.join("\n");
