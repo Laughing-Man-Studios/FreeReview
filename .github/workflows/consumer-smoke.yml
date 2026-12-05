@@ -73,7 +73,10 @@ jobs:
               return 0;
             }
             const sorted = [...values].sort((a, b) => a - b);
-            return sorted[Math.floor(p * sorted.length)];
+            // `noUncheckedIndexedAccess` makes an indexed read `number | undefined`,
+            // so the smoke branch would not typecheck without a fallback. This is a
+            // deliberate probe of the reviewed diff, not library code.
+            return sorted[Math.floor(p * sorted.length)] ?? 0;
           }
           SRC
 
@@ -90,10 +93,10 @@ jobs:
           if [ "$PUSHED" = "0" ]; then
             EXISTING=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
             if [ -n "$EXISTING" ]; then
+              echo "::error::could not push the probe branch; pull request #$EXISTING is open but was not retriggered"
+            else
               echo "::error::could not push the probe branch and no open pull request exists"
-              exit 1
             fi
-            echo "::error::could not push the probe branch and no open pull request exists"
             exit 1
           fi
 
@@ -151,6 +154,17 @@ jobs:
                 --jq '[.[] | select(.user.type=="Bot") | .body] | join("\n---\n")' 2>/dev/null || true
             )
             if printf '%s' "$BODY" | grep -q "FreeReview"; then
+              # A degraded run still publishes a review with "No review was
+              # produced" in the body, because a silent review is worse than an
+              # honest non-review. Matching only the word "FreeReview" would
+              # report that as a pass, which is how the 1.1.0 smoke run looked
+              # green while no code had been examined.
+              if printf '%s' "$BODY" | grep -qi "No review was produced"; then
+                echo "found=false" >> "$GITHUB_OUTPUT"
+                echo "FreeReview ran, but produced no review:" >&2
+                printf '%s\n' "$BODY" | head -40 >&2
+                exit 1
+              fi
               echo "found=true" >> "$GITHUB_OUTPUT"
               echo "Review comment:"; printf '%s\n' "$BODY" | head -40
               exit 0
@@ -158,6 +172,8 @@ jobs:
             sleep 15
           done
           echo "found=false" >> "$GITHUB_OUTPUT"
+          echo "No FreeReview review appeared within 10 minutes." >&2
+          exit 1
 
       - name: Report
         if: always()
